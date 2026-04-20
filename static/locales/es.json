@@ -252,6 +252,7 @@
     "tooltip.bottom-toolbar.brush": "Selección con pincel",
     "tooltip.bottom-toolbar.flood": "Selección por relleno",
     "tooltip.bottom-toolbar.eyedropper": "Selección con cuentagotas",
+    "tooltip.bottom-toolbar.selectLabel": "Selección por etiqueta",
     "tooltip.bottom-toolbar.sphere": "Selección esférica",
     "tooltip.bottom-toolbar.box": "Selección de caja",
     "tooltip.bottom-toolbar.translate": "Trasladar",

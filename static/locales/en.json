@@ -252,6 +252,7 @@
     "tooltip.bottom-toolbar.brush": "Brush Select",
     "tooltip.bottom-toolbar.flood": "Flood Select",
     "tooltip.bottom-toolbar.eyedropper": "Eyedropper Select",
+    "tooltip.bottom-toolbar.selectLabel": "Select by Label",
     "tooltip.bottom-toolbar.sphere": "Sphere Select",
     "tooltip.bottom-toolbar.box": "Box Select",
     "tooltip.bottom-toolbar.translate": "Translate",

@@ -252,6 +252,7 @@
     "tooltip.bottom-toolbar.brush": "Выделение кистью",
     "tooltip.bottom-toolbar.flood": "Заливка выделением",
     "tooltip.bottom-toolbar.eyedropper": "Выделение пипеткой",
+    "tooltip.bottom-toolbar.selectLabel": "Выделение по метке",
     "tooltip.bottom-toolbar.sphere": "Выделение сферой",
     "tooltip.bottom-toolbar.box": "Выделение прямоугольником",
     "tooltip.bottom-toolbar.translate": "Перемещение",

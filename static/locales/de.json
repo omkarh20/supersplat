@@ -252,6 +252,7 @@
     "tooltip.bottom-toolbar.brush": "Pinselselektion",
     "tooltip.bottom-toolbar.flood": "Füllselektion",
     "tooltip.bottom-toolbar.eyedropper": "Pipettenselektion",
+    "tooltip.bottom-toolbar.selectLabel": "Label-Selektion",
     "tooltip.bottom-toolbar.sphere": "Kugelselektion",
     "tooltip.bottom-toolbar.box": "Kastenselektion",
     "tooltip.bottom-toolbar.translate": "Verschieben",

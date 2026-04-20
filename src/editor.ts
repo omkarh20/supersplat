@@ -480,6 +480,53 @@ const registerEditorEvents = (events: Events, editHistory: EditHistory, scene: S
         }
     });
 
+    // Select by label - selects all points with the same label as the clicked point
+    events.function('select.labelMatch', async (op: 'add'|'remove'|'set', point: { x: number, y: number }) => {
+        const splats = selectedSplats();
+        const targetSize = scene.targetSize;
+        if (!splats.length || !targetSize || !point) {
+            return;
+        }
+
+        const { width, height } = targetSize;
+        if (!width || !height) {
+            return;
+        }
+
+        // Clamp normalized coordinates to valid range
+        const nx = Math.max(0, Math.min(1, point.x));
+        const ny = Math.max(0, Math.min(1, point.y));
+
+        for (const splat of splats) {
+            // Check if splat has label property
+            const labelProp = splat.splatData.getProp('label');
+            if (!labelProp) {
+                continue;  // Skip splats without label property
+            }
+
+            scene.camera.pickPrep(splat, 'set');
+            // Use normalized coordinates with minimal size for single pixel pick
+            const pickBuffer = await scene.camera.pickRect(nx, ny, 1 / width, 1 / height);
+            const pickId = pickBuffer?.[0];
+            if (pickId === undefined || pickId === 0xffffffff) {
+                continue;  // No splat at this location
+            }
+
+            // Validate pickId
+            if (pickId < 0 || pickId >= labelProp.length) {
+                continue;
+            }
+
+            // Get the label value at the clicked point
+            const targetLabel = labelProp[pickId];
+
+            // Create filter that selects all points with matching label
+            const filter = (i: number) => labelProp[i] === targetLabel;
+
+            events.fire('edit.add', new SelectOp(splat, op, filter));
+        }
+    });
+
     events.on('select.hide', () => {
         selectedSplats().forEach((splat) => {
             events.fire('edit.add', new HideSelectionOp(splat));

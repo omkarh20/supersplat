@@ -252,6 +252,7 @@
     "tooltip.bottom-toolbar.brush": "Sélection avec pinceau",
     "tooltip.bottom-toolbar.flood": "Sélection par remplissage",
     "tooltip.bottom-toolbar.eyedropper": "Sélection avec pipette",
+    "tooltip.bottom-toolbar.selectLabel": "Sélection par étiquette",
     "tooltip.bottom-toolbar.sphere": "Sélection avec sphère",
     "tooltip.bottom-toolbar.box": "Sélection de boîte",
     "tooltip.bottom-toolbar.translate": "Translation",
