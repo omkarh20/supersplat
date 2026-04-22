@@ -480,11 +480,12 @@ const registerEditorEvents = (events: Events, editHistory: EditHistory, scene: S
         }
     });
 
-    // Select by label - selects all points with the same label as the clicked point
-    events.function('select.labelMatch', async (op: 'add'|'remove'|'set', point: { x: number, y: number }) => {
+    // Select by label - selects all points with the same label as the majority label
+    // found within a user-drawn rectangle region.
+    events.function('select.labelMatch', async (op: 'add'|'remove'|'set', rect: { start: { x: number, y: number }, end: { x: number, y: number } }) => {
         const splats = selectedSplats();
         const targetSize = scene.targetSize;
-        if (!splats.length || !targetSize || !point) {
+        if (!splats.length || !targetSize || !rect) {
             return;
         }
 
@@ -494,8 +495,16 @@ const registerEditorEvents = (events: Events, editHistory: EditHistory, scene: S
         }
 
         // Clamp normalized coordinates to valid range
-        const nx = Math.max(0, Math.min(1, point.x));
-        const ny = Math.max(0, Math.min(1, point.y));
+        const x1 = Math.max(0, Math.min(1, rect.start.x));
+        const y1 = Math.max(0, Math.min(1, rect.start.y));
+        const x2 = Math.max(0, Math.min(1, rect.end.x));
+        const y2 = Math.max(0, Math.min(1, rect.end.y));
+        const rectW = x2 - x1;
+        const rectH = y2 - y1;
+
+        if (rectW <= 0 || rectH <= 0) {
+            return;
+        }
 
         for (const splat of splats) {
             // Check if splat has label property
@@ -505,20 +514,37 @@ const registerEditorEvents = (events: Events, editHistory: EditHistory, scene: S
             }
 
             scene.camera.pickPrep(splat, 'set');
-            // Use normalized coordinates with minimal size for single pixel pick
-            const pickBuffer = await scene.camera.pickRect(nx, ny, 1 / width, 1 / height);
-            const pickId = pickBuffer?.[0];
-            if (pickId === undefined || pickId === 0xffffffff) {
-                continue;  // No splat at this location
-            }
-
-            // Validate pickId
-            if (pickId < 0 || pickId >= labelProp.length) {
+            // Pick the entire user-drawn rectangle
+            const pickBuffer = await scene.camera.pickRect(x1, y1, rectW, rectH);
+            if (!pickBuffer || pickBuffer.length === 0) {
                 continue;
             }
 
-            // Get the label value at the clicked point
-            const targetLabel = labelProp[pickId];
+            // Count label frequency across all valid picked splat IDs
+            const labelCounts = new Map<number, number>();
+            for (let i = 0; i < pickBuffer.length; i++) {
+                const id = pickBuffer[i];
+                // Skip background / invalid IDs
+                if (id === 0xffffffff || id < 0 || id >= labelProp.length) {
+                    continue;
+                }
+                const label = labelProp[id];
+                labelCounts.set(label, (labelCounts.get(label) ?? 0) + 1);
+            }
+
+            if (labelCounts.size === 0) {
+                continue;  // No valid splats found in the region
+            }
+
+            // Find the majority label (most frequent)
+            let targetLabel = -1;
+            let maxCount = 0;
+            for (const [label, count] of labelCounts) {
+                if (count > maxCount) {
+                    maxCount = count;
+                    targetLabel = label;
+                }
+            }
 
             // Create filter that selects all points with matching label
             const filter = (i: number) => labelProp[i] === targetLabel;
