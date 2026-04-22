@@ -32,6 +32,9 @@ const vertexShader = /* glsl */ `
     uniform vec4 selectedClr;
     uniform vec4 unselectedClr;
 
+    uniform float showLabelColors;
+    uniform sampler2D labelColorTex;
+
     varying vec4 varying_color;
 
     // calculate the current splat index and uv
@@ -145,6 +148,12 @@ const vertexShader = /* glsl */ `
                 #endif
             } else {
                 gaussianClr = unselectedClr.xyz;
+            }
+
+            // apply label colors (when enabled)
+            if (showLabelColors > 0.5) {
+                vec4 labelClr = texelFetch(labelColorTex, splatUV, 0);
+                gaussianClr = mix(gaussianClr, labelClr.xyz, labelClr.a);
             }
 
             // choose between selection colors and gaussian color

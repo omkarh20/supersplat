@@ -3,6 +3,7 @@ import {
     FILTER_NEAREST,
     PIXELFORMAT_R8,
     PIXELFORMAT_R16U,
+    PIXELFORMAT_RGBA8,
     Asset,
     BoundingBox,
     Color,
@@ -39,6 +40,26 @@ const boundingPoints =
         });
     }).flat(3);
 
+// 16 visually distinct colors for label visualization (RGBA, 0-255)
+const LABEL_PALETTE = [
+    [52, 152, 219, 204],   // 0: Bright Blue
+    [231, 76, 60, 204],    // 1: Bright Red
+    [46, 204, 113, 204],   // 2: Emerald Green
+    [241, 196, 15, 204],   // 3: Sunflower
+    [233, 30, 99, 204],    // 4: Pink
+    [255, 152, 0, 204],    // 5: Orange
+    [0, 188, 212, 204],    // 6: Cyan
+    [142, 36, 170, 204],   // 7: Purple
+    [26, 188, 156, 204],   // 8: Turquoise
+    [155, 89, 182, 204],   // 9: Amethyst
+    [230, 126, 34, 204],   // 10: Carrot
+    [22, 160, 133, 204],   // 11: Green Sea
+    [41, 128, 185, 204],   // 12: Belize Blue
+    [192, 57, 43, 204],    // 13: Pomegranate
+    [39, 174, 96, 204],    // 14: Nephritis
+    [211, 84, 0, 204]      // 15: Pumpkin
+];
+
 class Splat extends Element {
     asset: Asset;
     splatData: GSplatData;
@@ -50,6 +71,7 @@ class Splat extends Element {
     changedCounter = 0;
     stateTexture: Texture;
     transformTexture: Texture;
+    labelColorTexture: Texture;
     selectionBoundStorage: BoundingBox;
     localBoundStorage: BoundingBox;
     worldBoundStorage: BoundingBox;
@@ -133,6 +155,10 @@ class Splat extends Element {
         this.stateTexture = createTexture('splatState', PIXELFORMAT_R8);
         this.transformTexture = createTexture('splatTransform', PIXELFORMAT_R16U);
 
+        // create the label color texture
+        this.labelColorTexture = createTexture('labelColor', PIXELFORMAT_RGBA8);
+        this.buildLabelColorTexture();
+
         // create the transform palette
         this.transformPalette = new TransformPalette(device);
 
@@ -146,6 +172,7 @@ class Splat extends Element {
             material.setDefine('SH_BANDS', `${Math.min(bands, (instance.resource as GSplatResource).shBands)}`);
             material.setParameter('splatState', this.stateTexture);
             material.setParameter('splatTransform', this.transformTexture);
+            material.setParameter('labelColorTex', this.labelColorTexture);
             material.update();
         };
 
@@ -361,6 +388,8 @@ class Splat extends Element {
 
         material.setParameter('saturation', this.saturation);
         material.setParameter('transformPalette', this.transformPalette.texture);
+        material.setParameter('labelColorTex', this.labelColorTexture);
+        material.setParameter('showLabelColors', events.invoke('view.showLabelColors') ? 1.0 : 0.0);
 
         if (this.visible && selected) {
             // render bounding box
@@ -381,6 +410,37 @@ class Splat extends Element {
         }
 
         this.entity.enabled = this.visible;
+    }
+
+    // build the label color texture from the splat's label property
+    buildLabelColorTexture() {
+        const labelProp = this.splatData.getProp('label');
+        const data = this.labelColorTexture.lock();
+        const pixels = new Uint8Array(data.buffer, data.byteOffset, data.byteLength);
+
+        if (!labelProp) {
+            // no label property: fill with transparent black (no tint)
+            pixels.fill(0);
+        } else {
+            const paletteSize = LABEL_PALETTE.length;
+            for (let i = 0; i < this.splatData.numSplats; i++) {
+                const label = Math.abs(Math.round(labelProp[i])) % paletteSize;
+                const color = LABEL_PALETTE[label];
+                pixels[i * 4 + 0] = color[0];
+                pixels[i * 4 + 1] = color[1];
+                pixels[i * 4 + 2] = color[2];
+                pixels[i * 4 + 3] = color[3];
+            }
+            // fill remaining texels (padding) with transparent
+            for (let i = this.splatData.numSplats; i < pixels.length / 4; i++) {
+                pixels[i * 4 + 0] = 0;
+                pixels[i * 4 + 1] = 0;
+                pixels[i * 4 + 2] = 0;
+                pixels[i * 4 + 3] = 0;
+            }
+        }
+
+        this.labelColorTexture.unlock();
     }
 
     focalPoint() {

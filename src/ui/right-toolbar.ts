@@ -11,6 +11,7 @@ import flyCameraSvg from './svg/fly-camera.svg';
 import orbitCameraSvg from './svg/orbit-camera.svg';
 import ringsSvg from './svg/rings.svg';
 import showHideSplatsSvg from './svg/show-hide-splats.svg';
+import viewLabelsSvg from './svg/view-labels.svg';
 import { Tooltips } from './tooltips';
 
 const createSvg = (svgString: string) => {
@@ -39,6 +40,11 @@ class RightToolbar extends Container {
         const showHideSplats = new Button({
             id: 'right-toolbar-show-hide',
             class: ['right-toolbar-toggle', 'active']
+        });
+
+        const viewLabelsToggle = new Button({
+            id: 'right-toolbar-view-labels',
+            class: 'right-toolbar-toggle'
         });
 
         const orbitMode = new Button({
@@ -79,6 +85,7 @@ class RightToolbar extends Container {
         ringsModeToggle.dom.appendChild(centersDom);
         ringsModeToggle.dom.appendChild(ringsDom);
         showHideSplats.dom.appendChild(createSvg(showHideSplatsSvg));
+        viewLabelsToggle.dom.appendChild(createSvg(viewLabelsSvg));
         orbitMode.dom.appendChild(createSvg(orbitCameraSvg));
         flyMode.dom.appendChild(createSvg(flyCameraSvg));
         cameraFrameSelection.dom.appendChild(createSvg(cameraFrameSelectionSvg));
@@ -87,6 +94,7 @@ class RightToolbar extends Container {
 
         this.append(ringsModeToggle);
         this.append(showHideSplats);
+        this.append(viewLabelsToggle);
         this.append(new Element({ class: 'right-toolbar-separator' }));
         this.append(orbitMode);
         this.append(flyMode);
@@ -112,6 +120,7 @@ class RightToolbar extends Container {
 
         tooltips.register(ringsModeToggle, tooltip('tooltip.right-toolbar.splat-mode', 'camera.toggleMode'), 'left');
         tooltips.register(showHideSplats, tooltip('tooltip.right-toolbar.show-hide', 'camera.toggleOverlay'), 'left');
+        tooltips.register(viewLabelsToggle, tooltip('tooltip.right-toolbar.view-labels'), 'left');
         tooltips.register(orbitMode, tooltip('tooltip.right-toolbar.orbit-camera', 'camera.toggleControlMode'), 'left');
         tooltips.register(flyMode, tooltip('tooltip.right-toolbar.fly-camera', 'camera.toggleControlMode'), 'left');
         tooltips.register(cameraFrameSelection, tooltip('tooltip.right-toolbar.frame-selection', 'camera.focus'), 'left');
@@ -126,6 +135,7 @@ class RightToolbar extends Container {
             events.fire('camera.setOverlay', true);
         });
         showHideSplats.on('click', () => events.fire('camera.toggleOverlay'));
+        viewLabelsToggle.on('click', () => events.fire('view.toggleShowLabelColors'));
         orbitMode.on('click', () => events.fire('camera.setControlMode', 'orbit'));
         flyMode.on('click', () => events.fire('camera.setControlMode', 'fly'));
         cameraFrameSelection.on('click', () => events.fire('camera.focus'));
@@ -141,6 +151,10 @@ class RightToolbar extends Container {
 
         events.on('camera.overlay', (value: boolean) => {
             showHideSplats.class[value ? 'add' : 'remove']('active');
+        });
+
+        events.on('view.showLabelColors', (value: boolean) => {
+            viewLabelsToggle.class[value ? 'add' : 'remove']('active');
         });
 
         events.on('camera.controlMode', (mode: 'orbit' | 'fly') => {

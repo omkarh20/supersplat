@@ -109,6 +109,7 @@ class SplatOverlay extends Element {
         material.setParameter('splatTransform', splat.transformTexture);
         material.setParameter('splatColor', (resource as any).getTexture('splatColor'));
         material.setParameter('texParams', [splat.stateTexture.width, splat.stateTexture.height]);
+        material.setParameter('labelColorTex', splat.labelColorTexture);
 
         // set up SH textures and define based on SH bands
         const shBands = resource.shBands;
@@ -168,6 +169,7 @@ class SplatOverlay extends Element {
             material.setParameter('unselectedClr', [unselectedClr.r, unselectedClr.g, unselectedClr.b, unselectedClr.a]);
             material.setParameter('useGaussianColor', useGaussianColor);
             material.setParameter('transformPalette', this.splat.transformPalette.texture);
+            material.setParameter('showLabelColors', events.invoke('view.showLabelColors') ? 1.0 : 0.0);
 
             // pass camera position for SH evaluation
             const camPos = scene.camera.mainCamera.getPosition();

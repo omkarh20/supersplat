@@ -6,6 +6,9 @@ uniform sampler2D splatState;
 uniform vec4 selectedClr;
 uniform vec4 lockedClr;
 
+uniform float showLabelColors;
+uniform sampler2D labelColorTex;
+
 uniform vec3 clrOffset;
 uniform vec4 clrScale;
 
@@ -134,7 +137,13 @@ void main(void) {
         // apply tonemapping
         color = vec4(prepareOutputFromGamma(max(color.xyz, 0.0)), color.w);
 
-        // apply locked/selected colors
+        // apply label colors (when enabled)
+        if (showLabelColors > 0.5) {
+            vec4 labelClr = texelFetch(labelColorTex, splat.uv, 0);
+            color.xyz = mix(color.xyz, labelClr.xyz, labelClr.a);
+        }
+
+        // apply locked/selected colors (selection yellow takes priority)
         if ((vertexState & 2u) != 0u) {
             // locked
             color *= lockedClr;

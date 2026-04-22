@@ -76,7 +76,7 @@ const registerEditorEvents = (events: Events, editHistory: EditHistory, scene: S
     [
         'camera.mode', 'camera.overlay', 'camera.splatSize', 'view.outlineSelection',
         'view.centersUseGaussianColor', 'view.bands', 'camera.bound', 'camera.showPoses',
-        'selection.changed', 'tool.coordSpace'
+        'selection.changed', 'tool.coordSpace', 'view.showLabelColors'
     ].forEach((eventName) => {
         events.on(eventName, () => {
             scene.forceRender = true;
@@ -720,6 +720,29 @@ const registerEditorEvents = (events: Events, editHistory: EditHistory, scene: S
 
     events.on('view.setOutlineSelection', (value: boolean) => {
         setOutlineSelection(value);
+    });
+
+    // view label colors
+
+    let showLabelColors = false;
+
+    const setShowLabelColors = (value: boolean) => {
+        if (value !== showLabelColors) {
+            showLabelColors = value;
+            events.fire('view.showLabelColors', showLabelColors);
+        }
+    };
+
+    events.function('view.showLabelColors', () => {
+        return showLabelColors;
+    });
+
+    events.on('view.setShowLabelColors', (value: boolean) => {
+        setShowLabelColors(value);
+    });
+
+    events.on('view.toggleShowLabelColors', () => {
+        setShowLabelColors(!showLabelColors);
     });
 
     // view spherical harmonic bands

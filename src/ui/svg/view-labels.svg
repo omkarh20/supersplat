@@ -1,0 +1,9 @@
+<svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" fill="currentColor">
+  <!-- Eye icon with colored segments inside to represent "view labels" -->
+  <path d="M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+  <!-- Colored pie segments inside the eye to suggest label coloring -->
+  <circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="1.5"/>
+  <path d="M12 8 L12 12 L15.46 10" fill="currentColor" opacity="0.6"/>
+  <path d="M12 12 L15.46 10 L15.46 14" fill="currentColor" opacity="0.35"/>
+  <path d="M12 12 L8.54 10 L12 8" fill="currentColor" opacity="0.8"/>
+</svg>
