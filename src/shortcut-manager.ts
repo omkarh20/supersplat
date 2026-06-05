@@ -65,7 +65,15 @@ const defaultShortcuts: Record<string, ShortcutBinding> = {
     'camera.fly.down': { codes: ['KeyQ'], held: true, shift: 'optional', alt: 'optional' },
     'camera.fly.up': { codes: ['KeyE'], held: true, shift: 'optional', alt: 'optional' },
     'camera.modifier.fast': { codes: ['ShiftLeft', 'ShiftRight'], held: true, alt: 'optional' },
-    'camera.modifier.slow': { codes: ['AltLeft', 'AltRight'], held: true, shift: 'optional' }
+    'camera.modifier.slow': { codes: ['AltLeft', 'AltRight'], held: true, shift: 'optional' },
+
+    // Keyboard translation shortcuts (Alt + IJKLOP) - camera-relative movement
+    'transform.key.forward': { keys: ['i'], alt: 'required', held: true, repeat: true },
+    'transform.key.backward': { keys: ['k'], alt: 'required', held: true, repeat: true },
+    'transform.key.left': { keys: ['j'], alt: 'required', held: true, repeat: true },
+    'transform.key.right': { keys: ['l'], alt: 'required', held: true, repeat: true },
+    'transform.key.down': { keys: ['o'], alt: 'required', held: true, repeat: true },
+    'transform.key.up': { keys: ['p'], alt: 'required', held: true, repeat: true }
 };
 
 class ShortcutManager {
