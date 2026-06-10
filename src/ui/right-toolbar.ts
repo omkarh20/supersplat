@@ -78,6 +78,12 @@ class RightToolbar extends Container {
             icon: 'E283'
         });
 
+        const virtualCams = new Button({
+            id: 'right-toolbar-virtual-cams',
+            class: 'right-toolbar-toggle',
+            icon: 'E048'
+        });
+
         const centersDom = createSvg(centersSvg);
         const ringsDom = createSvg(ringsSvg);
         ringsDom.style.display = 'none';
@@ -104,6 +110,8 @@ class RightToolbar extends Container {
         this.append(new Element({ class: 'right-toolbar-separator' }));
         this.append(colorPanel);
         this.append(options);
+        this.append(new Element({ class: 'right-toolbar-separator' }));
+        this.append(virtualCams);
 
         // Helper to compose localized tooltip text with shortcut
         const shortcutManager: ShortcutManager = events.invoke('shortcutManager');
@@ -127,6 +135,7 @@ class RightToolbar extends Container {
         tooltips.register(cameraReset, tooltip('tooltip.right-toolbar.reset-camera', 'camera.reset'), 'left');
         tooltips.register(colorPanel, tooltip('tooltip.right-toolbar.colors'), 'left');
         tooltips.register(options, tooltip('tooltip.right-toolbar.view-options'), 'left');
+        tooltips.register(virtualCams, 'Virtual Cameras', 'left');
 
         // add event handlers
 
@@ -142,6 +151,7 @@ class RightToolbar extends Container {
         cameraReset.on('click', () => events.fire('camera.reset'));
         colorPanel.on('click', () => events.fire('colorPanel.toggleVisible'));
         options.on('click', () => events.fire('viewPanel.toggleVisible'));
+        virtualCams.on('click', () => events.fire('virtualCameraPanel.toggle'));
 
         events.on('camera.mode', (mode: string) => {
             ringsModeToggle.class[mode === 'rings' ? 'add' : 'remove']('active');
@@ -168,6 +178,10 @@ class RightToolbar extends Container {
 
         events.on('viewPanel.visible', (visible: boolean) => {
             options.class[visible ? 'add' : 'remove']('active');
+        });
+
+        events.on('virtualCameraPanel.visible', (visible: boolean) => {
+            virtualCams.class[visible ? 'add' : 'remove']('active');
         });
     }
 }

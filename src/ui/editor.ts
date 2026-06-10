@@ -25,6 +25,7 @@ import { Tooltips } from './tooltips';
 import { VideoSettingsDialog } from './video-settings-dialog';
 import { ViewCube } from './view-cube';
 import { ViewPanel } from './view-panel';
+import { VirtualCameraPanel } from './virtual-camera-panel';
 import { version } from '../../package.json';
 
 // ts compiler and vscode find this type, but eslint does not
@@ -139,6 +140,20 @@ class EditorUI {
         canvasContainer.append(rightToolbar);
         canvasContainer.append(modeToggle);
         canvasContainer.append(menu);
+
+        // Virtual camera panel — hidden by default, toggled via event
+        // Scene is passed via events (registered in main.ts after scene is created)
+        const virtualCameraPanel = new VirtualCameraPanel(events);
+        canvasContainer.append(virtualCameraPanel);
+
+        events.on('virtualCameraPanel.toggle', () => {
+            virtualCameraPanel.hidden = !virtualCameraPanel.hidden;
+            events.fire('virtualCameraPanel.visible', !virtualCameraPanel.hidden);
+        });
+
+        events.on('virtualCameraPanel.visible', (visible: boolean) => {
+            virtualCameraPanel.hidden = !visible;
+        });
 
         // view axes container
         const viewCube = new ViewCube(events);

@@ -1,0 +1,181 @@
+@use 'colors.scss' as *;
+
+#virtual-camera-panel {
+    position: absolute;
+    top: 50%;
+    transform: translate(0, -50%);
+    right: 102px;
+    width: 280px;
+    max-height: calc(100vh - 80px);
+    overflow-y: auto;
+    z-index: 100;
+    flex-direction: column;
+    gap: 2px;
+    border: 1px solid $bcg-lighter;
+
+    &:not(.pcui-hidden) {
+        display: flex;
+    }
+
+    .vc-section-header {
+        display: flex;
+        flex-direction: row;
+        align-items: center;
+        gap: 6px;
+        padding: 6px 8px 4px 8px;
+        background-color: $bcg-dark;
+        color: $text-secondary;
+        font-weight: bold;
+        font-size: 11px;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+    }
+
+    .vc-step-badge {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 16px;
+        height: 16px;
+        background-color: $clr-hilight;
+        color: black;
+        border-radius: 50%;
+        font-size: 10px;
+        font-weight: bold;
+        flex-shrink: 0;
+    }
+
+    .vc-btn, .vc-btn-primary, .vc-btn-secondary {
+        width: calc(100% - 16px);
+        margin: 4px 8px;
+        padding: 7px 10px;
+        border: none;
+        border-radius: 5px;
+        cursor: pointer;
+        font-size: 12px;
+        font-weight: bold;
+        text-align: center;
+        transition: background-color 0.15s, opacity 0.15s;
+    }
+
+    .vc-btn {
+        background-color: $bcg-lighter;
+        color: $text-primary;
+
+        &:hover { background-color: #666; }
+        &.active {
+            background-color: $clr-hilight;
+            color: black;
+        }
+    }
+
+    .vc-btn-primary {
+        background-color: $clr-hilight;
+        color: black;
+
+        &:hover { background-color: #ff8800; }
+        &:disabled { opacity: 0.4; cursor: default; }
+    }
+
+    .vc-btn-secondary {
+        background-color: transparent;
+        border: 1px solid $bcg-lighter;
+        color: $text-secondary;
+
+        &:hover {
+            border-color: $clr-hilight;
+            color: $clr-hilight;
+        }
+    }
+
+    #vc-marker-list {
+        padding: 0 8px;
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        max-height: 160px;
+        overflow-y: auto;
+
+        .vc-empty-hint {
+            color: $text-darkest;
+            font-style: italic;
+            text-align: center;
+            padding: 8px 0;
+            font-size: 11px;
+        }
+
+        .vc-marker-row {
+            display: flex;
+            flex-direction: row;
+            align-items: center;
+            gap: 6px;
+            background-color: $bcg-dark;
+            border-radius: 4px;
+            padding: 4px 6px;
+
+            .vc-marker-dot {
+                width: 10px;
+                height: 10px;
+                border-radius: 50%;
+                flex-shrink: 0;
+            }
+
+            .vc-marker-label {
+                flex: 1;
+                background: transparent;
+                border: none;
+                border-bottom: 1px solid $bcg-lighter;
+                color: $text-primary;
+                font-size: 12px;
+                min-width: 0;
+                padding: 1px 2px;
+
+                &:focus {
+                    outline: none;
+                    border-bottom-color: $clr-hilight;
+                }
+            }
+
+            .vc-marker-coords {
+                color: $text-darkest;
+                font-size: 10px;
+                flex-shrink: 0;
+                white-space: nowrap;
+            }
+
+            .vc-marker-delete {
+                color: $clr-disabled;
+                cursor: pointer;
+                font-size: 11px;
+                padding: 2px;
+                flex-shrink: 0;
+
+                &:hover { color: #ff4444; }
+            }
+        }
+    }
+
+    #vc-settings-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 4px 8px;
+        padding: 4px 8px 8px 8px;
+        align-items: center;
+
+        .vc-setting-label {
+            color: $text-secondary;
+            font-size: 11px;
+        }
+
+        .vc-setting-input {
+            width: 100%;
+        }
+    }
+
+    #vc-strategy-summary {
+        padding: 2px 8px 6px 8px;
+        color: $text-darkest;
+        font-size: 10px;
+        font-style: italic;
+    }
+}

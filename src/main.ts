@@ -2,6 +2,7 @@ import { WebPCodec } from '@playcanvas/splat-transform';
 import { Color, createGraphicsDevice } from 'playcanvas';
 
 import { registerCameraPosesEvents } from './camera-poses';
+import { registerCaptureFrame } from './capture-frame';
 import { registerDocEvents } from './doc';
 import { EditHistory } from './edit-history';
 import { registerEditorEvents } from './editor';
@@ -23,6 +24,7 @@ import { FloodSelection } from './tools/flood-selection';
 import { LassoSelection } from './tools/lasso-selection';
 import { MeasureTool } from './tools/measure-tool';
 import { MoveTool } from './tools/move-tool';
+import { PoiMarkerTool } from './tools/poi-marker';
 import { PolygonSelection } from './tools/polygon-selection';
 import { RectSelection } from './tools/rect-selection';
 import { RotateTool } from './tools/rotate-tool';
@@ -45,6 +47,7 @@ declare global {
             setConsumer: (callback: (launchParams: LaunchParams) => void) => void;
         };
         scene: Scene;
+        captureFrame: (width?: number, height?: number) => Promise<void>;
     }
 }
 
@@ -232,16 +235,21 @@ const main = async () => {
     toolManager.register('rotate', new RotateTool(events, scene));
     toolManager.register('scale', new ScaleTool(events, scene));
     toolManager.register('measure', new MeasureTool(events, scene, editorUI.toolsContainer.dom, editorUI.canvasContainer));
+    toolManager.register('poiMarker', new PoiMarkerTool(events, scene, editorUI.canvasContainer.dom));
 
     editorUI.toolsContainer.dom.appendChild(maskCanvas);
 
     window.scene = scene;
+
+    // Expose scene via events so panels created before scene can access it lazily
+    events.function('scene', () => scene);
 
     // register events that need scene or other dependencies
     registerEditorEvents(events, editHistory, scene);
     registerSelectionEvents(events, scene);
     registerDocEvents(scene, events);
     registerRenderEvents(scene, events);
+    registerCaptureFrame(scene, events);
     initFileHandler(scene, events, editorUI.appContainer.dom);
 
     // load async models
