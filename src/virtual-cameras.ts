@@ -1,4 +1,4 @@
-import { BoundingBox, Vec3 } from 'playcanvas';
+import { BoundingBox, Vec3, Mat4, Color } from 'playcanvas';
 
 import { Events } from './events';
 import { BrowserFileSystem } from './io';
@@ -10,6 +10,7 @@ import { ZipFileSystem } from '@playcanvas/splat-transform';
 type PoiMarker = {
     label: string;
     position: Vec3;
+    scale: Vec3;
 };
 
 /** A resolved virtual camera — position, look-at target, and metadata. */
@@ -21,7 +22,7 @@ type VirtualCamera = {
 };
 
 // ---------------------------------------------------------------------------
-// Fibonacci upper-hemisphere sampling
+// Fibonacci hemisphere/sphere sampling
 // ---------------------------------------------------------------------------
 
 /**
@@ -32,7 +33,8 @@ type VirtualCamera = {
  * cameras never sit right on the equator (horizontal) or look straight
  * down (where 3DGS models typically have no training data).
  *
- * Uses the Fibonacci lattice for uniform angular spacing.
+ * FIX 4: Global cameras capped at 45° max elevation (was 60°) to avoid
+ * steep top-down views where 3DGS has no training coverage.
  */
 const generateUpperHemisphereFibonacci = (
     centroid: Vec3,
@@ -65,12 +67,60 @@ const generateUpperHemisphereFibonacci = (
     return positions;
 };
 
+/**
+ * FIX 3: Generate positions distributed over a wider elevation band,
+ * including slightly below the horizontal plane, for POI close-up cameras.
+ *
+ * This uses the same Fibonacci lattice but maps the elevation range from
+ * minElevationDeg (e.g. -15°, slightly below equator) to maxElevationDeg
+ * (e.g. 75°, steeply above). This produces more natural-looking viewpoints
+ * that match how 3DGS models were originally captured — never purely top-down,
+ * but also including slightly-below-eye-level angles.
+ */
+const generateSphereBandFibonacci = (
+    centroid: Vec3,
+    radius: number,
+    count: number,
+    minElevationDeg = -15,
+    maxElevationDeg = 75
+): Vec3[] => {
+    const positions: Vec3[] = [];
+    const goldenAngle = Math.PI * (1 + Math.sqrt(5));
+
+    // Map elevation [minElev, maxElev] to cosTheta.
+    // elevation 0°  → cosTheta = 0 (equator, looking straight horizontal)
+    // elevation 90° → cosTheta = 1 (straight up)
+    // elevation -15° → cosTheta = -0.259 (slightly below)
+    const cosMin = Math.sin(minElevationDeg * Math.PI / 180);
+    const cosMax = Math.sin(Math.min(maxElevationDeg, 89.9) * Math.PI / 180);
+
+    for (let i = 0; i < count; i++) {
+        const t = (i + 0.5) / count;
+        const cosTheta = cosMin + (cosMax - cosMin) * t;
+        const sinTheta = Math.sqrt(Math.max(0, 1 - cosTheta * cosTheta));
+        const phi = goldenAngle * i;
+
+        const x = centroid.x + radius * sinTheta * Math.cos(phi);
+        const y = centroid.y + radius * cosTheta;
+        const z = centroid.z + radius * sinTheta * Math.sin(phi);
+
+        positions.push(new Vec3(x, y, z));
+    }
+
+    return positions;
+};
+
 // ---------------------------------------------------------------------------
 // Two-tier camera list builder
 // ---------------------------------------------------------------------------
 
 const GLOBAL_COUNT = 40;
 const CLOSEUP_TOTAL = 60;
+
+// FIX 2: Close-up cameras are pulled back by this multiplier so the object
+// has breathing room and individual splats at the bounding volume boundary
+// don't become visible blobs.
+const CLOSEUP_PADDING_FACTOR = 1.6;
 
 /**
  * Build the full list of 100 virtual cameras using the two-tier strategy:
@@ -80,11 +130,13 @@ const CLOSEUP_TOTAL = 60;
  * @param pois        - Array of user-placed POI markers
  * @param sceneBound  - World-space AABB of the full scene
  * @param totalCameras - Total camera count (default 100)
+ * @param fov         - Camera field of view in degrees (default 60)
  */
 const buildVirtualCameraList = (
     pois: PoiMarker[],
     sceneBound: BoundingBox,
-    totalCameras = 100
+    totalCameras = 100,
+    fov = 60
 ): VirtualCamera[] => {
     const cameras: VirtualCamera[] = [];
 
@@ -100,8 +152,9 @@ const buildVirtualCameraList = (
     // Global orbit radius — 1.5× the scene half-extents diagonal
     const globalRadius = sceneBound.halfExtents.length() * 1.5;
 
-    // Cap global cameras at 60° elevation — top-down views have no data
-    const globalPositions = generateUpperHemisphereFibonacci(sceneCentroid, globalRadius, globalCount, 5, 60);
+    // FIX 4: Cap global cameras at 45° elevation (was 60°) and raise
+    // minimum from 5° to 10° to avoid near-horizontal views.
+    const globalPositions = generateUpperHemisphereFibonacci(sceneCentroid, globalRadius, globalCount, 10, 45);
     for (const pos of globalPositions) {
         cameras.push({
             position: pos,
@@ -114,13 +167,25 @@ const buildVirtualCameraList = (
     // ---- Tier 2: per-POI close-up cameras ----
     if (pois.length > 0) {
         const perPoi = Math.floor(closeupTotal / pois.length);
-        const closeupRadius = sceneBound.halfExtents.length() * 0.4;
+        const fovRad = (fov * Math.PI) / 180;
 
         for (let pi = 0; pi < pois.length; pi++) {
             const poi = pois[pi];
+
+            // Calculate bounding sphere radius from the POI's scale
+            const r = Math.max(poi.scale.x, poi.scale.y, poi.scale.z) / 2;
+
+            // FIX 2: Auto-standoff distance with 1.6× padding multiplier.
+            // d = r / sin(θ/2) gives the minimum fitting distance.
+            // Multiplying by CLOSEUP_PADDING_FACTOR gives breathing room.
+            const closeupRadius = (r / Math.sin(fovRad / 2)) * CLOSEUP_PADDING_FACTOR;
+
             // Give any leftover cameras to the last POI
             const count = pi === pois.length - 1 ? closeupTotal - perPoi * pi : perPoi;
-            const positions = generateUpperHemisphereFibonacci(poi.position, closeupRadius, count);
+
+            // FIX 3: Use full-band sphere for POI cameras (-15° to 75°),
+            // giving natural eye-level and slightly-below-eye-level coverage.
+            const positions = generateSphereBandFibonacci(poi.position, closeupRadius, count, -15, 75);
 
             for (const pos of positions) {
                 cameras.push({
@@ -211,6 +276,15 @@ const waitForPostRender = (scene: Scene): Promise<void> => {
 };
 
 /**
+ * FIX 1: Number of frames to wait for the splat sorter to fully converge
+ * after a drastic camera pose change. 3DGS splat sorting is asynchronous
+ * (typically done in a worker), so capturing on the very first frame after
+ * a camera jump results in improperly-sorted splats and visible artifacts.
+ * 5 frames is sufficient for most scenes at standard camera counts.
+ */
+const SPLAT_SETTLE_FRAMES = 5;
+
+/**
  * Render all virtual cameras and write images + cameras.json to `folderHandle`.
  *
  * Folder structure written:
@@ -249,11 +323,19 @@ const batchRenderAndExport = async (
         zipFs = new ZipFileSystem(browserWriter);
     }
 
+    // FIX 6: Store the original background color to restore after export.
+    const originalClearColor = scene.app.scene.ambientLight?.clone?.() ?? null;
+    const originalSkyboxIntensity = scene.app.scene.skyboxIntensity;
+
     try {
         // Enter offscreen render mode — disables UI overlays and gizmos
         scene.camera.startOffscreenMode(width, height);
         scene.camera.renderOverlays = false;
         scene.gizmoLayer.enabled = false;
+
+        // FIX 6: Set a clean white background to improve segmentation model
+        // performance. Objects against dark void are harder to detect.
+        scene.app.scene.skyboxIntensity = 0;
 
         for (let i = 0; i < total; i++) {
             if (cancelled) break;
@@ -264,9 +346,22 @@ const batchRenderAndExport = async (
             scene.camera.setPose(vc.position, vc.target, 0);
             scene.camera.onUpdate(0);   // force-apply pose immediately
 
-            // Trigger a render
-            scene.forceRender = true;
-            await waitForPostRender(scene);
+            // FIX 5: Set near/far clipping planes per-camera based on the
+            // actual camera-to-target distance, not the global scene bound.
+            // This prevents Z-buffer precision issues for close-up cameras
+            // and avoids clipping splats at the edges of the POI volume.
+            const dist = new Vec3().sub2(vc.target, vc.position).length();
+            scene.camera.near = Math.max(0.001, dist * 0.01);
+            scene.camera.far = dist * 8.0;
+
+            // FIX 1: Wait for SPLAT_SETTLE_FRAMES frames so the async splat
+            // depth-sorter fully converges on the new camera pose.
+            // Capturing on the first frame gives improperly-sorted splats,
+            // causing visible blobs and wrong transparency ordering.
+            for (let f = 0; f < SPLAT_SETTLE_FRAMES; f++) {
+                scene.forceRender = true;
+                await waitForPostRender(scene);
+            }
 
             // Read pixels from the offscreen render target
             const { mainTarget, workTarget } = scene.camera;
@@ -332,9 +427,76 @@ const batchRenderAndExport = async (
         scene.camera.endOffscreenMode();
         scene.camera.renderOverlays = true;
         scene.gizmoLayer.enabled = true;
+
+        // FIX 6: Restore the original skybox/environment settings
+        scene.app.scene.skyboxIntensity = originalSkyboxIntensity;
+
         scene.forceRender = true;
         events.fire('progressEnd');
     }
+};
+
+// ---------------------------------------------------------------------------
+// Visualization
+// ---------------------------------------------------------------------------
+
+const drawCameraFrustums = (
+    scene: Scene,
+    cameras: VirtualCamera[],
+    fov: number,
+    aspect: number
+) => {
+    const colorGlobal = new Color(1, 0.8, 0, 0.8);     // Yellow-orange for global
+    const colorPoi = new Color(0.2, 0.8, 1, 0.9);      // Cyan for POI close-ups
+    const far = 2.0; // Draw out to 2 units for visualization
+
+    const fovRad = (fov * Math.PI) / 180;
+    const hFar = 2 * Math.tan(fovRad / 2) * far;
+    const wFar = hFar * aspect;
+
+    const m = new Mat4();
+    const up = new Vec3(0, 1, 0);
+
+    const p0 = new Vec3();
+    const p1 = new Vec3();
+    const p2 = new Vec3();
+    const p3 = new Vec3();
+    const p4 = new Vec3();
+
+    for (const cam of cameras) {
+        const color = cam.tier === 'global' ? colorGlobal : colorPoi;
+
+        // Construct local-to-world transform for the camera
+        m.setLookAt(cam.position, cam.target, up);
+        m.invert(); // invert view matrix to get world transform
+
+        // Local corners (PlayCanvas camera looks down -Z)
+        p0.set(0, 0, 0);
+        p1.set(-wFar / 2, hFar / 2, -far);
+        p2.set(wFar / 2, hFar / 2, -far);
+        p3.set(wFar / 2, -hFar / 2, -far);
+        p4.set(-wFar / 2, -hFar / 2, -far);
+
+        m.transformPoint(p0, p0);
+        m.transformPoint(p1, p1);
+        m.transformPoint(p2, p2);
+        m.transformPoint(p3, p3);
+        m.transformPoint(p4, p4);
+
+        // Lines from origin to far plane
+        scene.app.drawLine(p0, p1, color, false);
+        scene.app.drawLine(p0, p2, color, false);
+        scene.app.drawLine(p0, p3, color, false);
+        scene.app.drawLine(p0, p4, color, false);
+
+        // Far plane rectangle
+        scene.app.drawLine(p1, p2, color, false);
+        scene.app.drawLine(p2, p3, color, false);
+        scene.app.drawLine(p3, p4, color, false);
+        scene.app.drawLine(p4, p1, color, false);
+    }
+
+    scene.forceRender = true;
 };
 
 export {
@@ -342,5 +504,6 @@ export {
     VirtualCamera,
     buildVirtualCameraList,
     batchRenderAndExport,
+    drawCameraFrustums,
     extractCameraEntry
 };

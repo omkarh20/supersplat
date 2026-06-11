@@ -1,4 +1,4 @@
-import { Color, Vec3 } from 'playcanvas';
+import { Color, Vec3, Entity, StandardMaterial, TranslateGizmo, ScaleGizmo } from 'playcanvas';
 
 import { Events } from '../events';
 import { Scene } from '../scene';
@@ -9,28 +9,55 @@ import { PoiMarker } from '../virtual-cameras';
  *
  * Allows the user to click on the 3D model to place named Points of Interest
  * that guide the virtual camera placement algorithm.
- *
- * Tool contract (as expected by ToolManager):
- *   activate()   — called when the tool is selected
- *   deactivate() — called when another tool is selected
  */
 class PoiMarkerTool {
     activate: () => void;
     deactivate: () => void;
     active = false;
 
-    private markers: PoiMarker[] = [];
+    private markers: { label: string; entity: Entity }[] = [];
+    private translateGizmo: TranslateGizmo;
+    private scaleGizmo: ScaleGizmo;
+    private activeEntity: Entity | null = null;
+    private gizmoMode: 'translate' | 'scale' = 'translate';
 
     constructor(events: Events, scene: Scene, canvasContainer: HTMLElement) {
+        // Instantiate gizmos locally
+        this.translateGizmo = new TranslateGizmo(scene.camera.camera, scene.gizmoLayer);
+        this.scaleGizmo = new ScaleGizmo(scene.camera.camera, scene.gizmoLayer);
+
+        // Force uniform scale
+        ['x', 'y', 'z', 'yz', 'xz', 'xy'].forEach((axis) => {
+            this.scaleGizmo.enableShape(axis as 'x' | 'y' | 'z' | 'yz' | 'xz' | 'xy', false);
+        });
+
+        // Update renders when gizmos move
+        this.translateGizmo.on('transform:move', () => { scene.forceRender = true; });
+        this.scaleGizmo.on('transform:move', () => { scene.forceRender = true; });
+
+        const attachGizmo = (entity: Entity | null) => {
+            this.translateGizmo.detach();
+            this.scaleGizmo.detach();
+            if (entity) {
+                if (this.gizmoMode === 'translate') {
+                    this.translateGizmo.attach([entity]);
+                } else {
+                    this.scaleGizmo.attach([entity]);
+                }
+            }
+            scene.forceRender = true;
+        };
+
+        events.on('poi.gizmoMode', (mode: 'translate' | 'scale') => {
+            this.gizmoMode = mode;
+            attachGizmo(this.activeEntity);
+        });
 
         // ---- Click handler ----
-        // When active, any click on the canvas picks a 3D world position and adds a POI.
-
         const onClick = async (e: PointerEvent) => {
             if (!this.active) return;
 
             const rect = canvasContainer.getBoundingClientRect();
-            // Normalize to 0-1 range
             const x = (e.clientX - rect.left) / rect.width;
             const y = (e.clientY - rect.top) / rect.height;
 
@@ -38,87 +65,78 @@ class PoiMarkerTool {
             if (!result) return;
 
             const label = `POI ${this.markers.length + 1}`;
-            const marker: PoiMarker = {
-                label,
-                position: result.position.clone()
-            };
+            
+            // Create visible bounding box entity
+            const entity = new Entity(label);
+            entity.setPosition(result.position);
+            
+            // Initial scale proportional to scene
+            const initScale = scene.bound.halfExtents.length() * 0.1;
+            entity.setLocalScale(initScale, initScale, initScale);
 
-            this.markers.push(marker);
-            events.fire('poi.added', marker, this.markers.length - 1);
+            // Add a box model component with a semi-transparent material
+            const material = new StandardMaterial();
+            material.diffuse = new Color(1, 0.5, 0); // Orange
+            material.opacity = 0.3;
+            material.blendType = 2; // BLEND_NORMAL
+            material.depthWrite = false;
+            material.update();
+
+            entity.addComponent('render', {
+                type: 'box',
+                material: material,
+                layers: [scene.gizmoLayer.id]
+            });
+
+            scene.app.root.addChild(entity);
+
+            this.markers.push({ label, entity });
+            
+            this.activeEntity = entity;
+            attachGizmo(this.activeEntity);
+
+            events.fire('poi.added', this.getMarkerData(this.markers.length - 1), this.markers.length - 1);
             scene.forceRender = true;
         };
 
-        // ---- Visual gizmo rendering ----
-        // Each frame, draw colored crosses at each marker position using the
-        // PlayCanvas immediate-mode line API so we don't need extra entities.
-
-        const MARKER_COLORS = [
-            new Color(1, 0.2, 0.2),   // red
-            new Color(0.2, 1, 0.2),   // green
-            new Color(0.2, 0.6, 1),   // blue
-            new Color(1, 0.8, 0),     // yellow
-            new Color(1, 0.4, 0),     // orange
-            new Color(0.8, 0, 1),     // purple
-            new Color(0, 1, 0.8),     // cyan
-            new Color(1, 0, 0.6)      // pink
-        ];
-
-        const drawMarkers = () => {
-            if (this.markers.length === 0) return;
-
-            const armLen = scene.bound.halfExtents.length() * 0.04;
-            const va = new Vec3();
-            const vb = new Vec3();
-
-            for (let mi = 0; mi < this.markers.length; mi++) {
-                const { position } = this.markers[mi];
-                const color = MARKER_COLORS[mi % MARKER_COLORS.length];
-
-                // Draw 3-axis cross (+X, +Y, +Z arms)
-                const offsets = [
-                    [armLen, 0, 0], [-armLen, 0, 0],
-                    [0, armLen, 0], [0, -armLen, 0],
-                    [0, 0, armLen], [0, 0, -armLen]
-                ];
-
-                for (let i = 0; i < offsets.length; i += 2) {
-                    va.set(position.x + offsets[i][0], position.y + offsets[i][1], position.z + offsets[i][2]);
-                    vb.set(position.x + offsets[i + 1][0], position.y + offsets[i + 1][1], position.z + offsets[i + 1][2]);
-                    scene.app.drawLine(va, vb, color, true, scene.gizmoLayer);
-                }
+        // Select an existing marker via events (triggered by UI panel)
+        events.on('poi.select', (index: number) => {
+            if (index >= 0 && index < this.markers.length) {
+                this.activeEntity = this.markers[index].entity;
+                attachGizmo(this.activeEntity);
             }
-
-            scene.forceRender = true;
-        };
-
-        events.on('prerender', drawMarkers);
+        });
 
         // ---- Public event API ----
 
-        // Remove a POI by index
         events.on('poi.remove', (index: number) => {
             if (index >= 0 && index < this.markers.length) {
-                this.markers.splice(index, 1);
-                events.fire('poi.listChanged', this.markers.slice());
+                const item = this.markers.splice(index, 1)[0];
+                if (this.activeEntity === item.entity) {
+                    this.activeEntity = null;
+                    attachGizmo(null);
+                }
+                item.entity.destroy();
+                events.fire('poi.listChanged', this.getMarkerList());
                 scene.forceRender = true;
             }
         });
 
-        // Clear all POIs
         events.on('poi.clear', () => {
+            this.markers.forEach(m => m.entity.destroy());
             this.markers.length = 0;
-            events.fire('poi.listChanged', this.markers.slice());
+            this.activeEntity = null;
+            attachGizmo(null);
+            events.fire('poi.listChanged', this.getMarkerList());
             scene.forceRender = true;
         });
 
-        // Return the current markers list (used by the panel and camera generator)
-        events.function('poi.list', () => this.markers.slice());
+        events.function('poi.list', () => this.getMarkerList());
 
-        // Update label for a specific marker
         events.on('poi.setLabel', (index: number, label: string) => {
             if (index >= 0 && index < this.markers.length) {
                 this.markers[index].label = label;
-                events.fire('poi.listChanged', this.markers.slice());
+                events.fire('poi.listChanged', this.getMarkerList());
             }
         });
 
@@ -134,7 +152,23 @@ class PoiMarkerTool {
             this.active = false;
             canvasContainer.style.cursor = '';
             canvasContainer.removeEventListener('pointerup', onClick);
+            this.translateGizmo.detach();
+            this.scaleGizmo.detach();
+            scene.forceRender = true;
         };
+    }
+
+    private getMarkerData(index: number): PoiMarker {
+        const item = this.markers[index];
+        return {
+            label: item.label,
+            position: item.entity.getPosition().clone(),
+            scale: item.entity.getLocalScale().clone()
+        };
+    }
+
+    private getMarkerList(): PoiMarker[] {
+        return this.markers.map((_, i) => this.getMarkerData(i));
     }
 }
 

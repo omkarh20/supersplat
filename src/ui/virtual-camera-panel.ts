@@ -1,8 +1,8 @@
-import { Button, Container, Label, NumericInput, SelectInput } from '@playcanvas/pcui';
+import { BooleanInput, Button, Container, Label, NumericInput, SelectInput } from '@playcanvas/pcui';
 
 import { Events } from '../events';
 import { Scene } from '../scene';
-import { PoiMarker, batchRenderAndExport, buildVirtualCameraList } from '../virtual-cameras';
+import { PoiMarker, batchRenderAndExport, buildVirtualCameraList, drawCameraFrustums } from '../virtual-cameras';
 
 // Marker dot colors (CSS) matching the PlayCanvas Color array in poi-marker.ts
 const MARKER_CSS_COLORS = [
@@ -98,6 +98,26 @@ class VirtualCameraPanel extends Container {
 
         this.append(placeMarkerBtn);
 
+        // Gizmo mode selector
+        const gizmoModeLabel = new Label({ text: 'Gizmo Mode', class: 'vc-setting-label' });
+        const gizmoModeInput = new SelectInput({
+            id: 'vc-gizmo-mode',
+            class: 'vc-setting-input',
+            options: [
+                { v: 'translate', t: 'Move (Translate)' },
+                { v: 'scale', t: 'Scale (Resize)' }
+            ],
+            value: 'translate'
+        });
+        gizmoModeInput.on('change', (val: string) => {
+            events.fire('poi.gizmoMode', val);
+        });
+
+        const gizmoModeContainer = new Container({ class: 'vc-setting-row' });
+        gizmoModeContainer.append(gizmoModeLabel);
+        gizmoModeContainer.append(gizmoModeInput);
+        this.append(gizmoModeContainer);
+
         // Marker list
         const markerList = new Container({ id: 'vc-marker-list' });
         this.append(markerList);
@@ -149,8 +169,15 @@ class VirtualCameraPanel extends Container {
                 del.className = 'vc-marker-delete';
                 del.textContent = '✕';
                 del.title = 'Remove marker';
-                del.addEventListener('click', () => {
+                del.addEventListener('click', (e) => {
+                    e.stopPropagation();
                     events.fire('poi.remove', index);
+                });
+
+                row.addEventListener('click', (e) => {
+                    if (e.target !== label) {
+                        events.fire('poi.select', index);
+                    }
                 });
 
                 row.appendChild(dot);
@@ -208,11 +235,44 @@ class VirtualCameraPanel extends Container {
             value: '1920x1080'
         });
 
+        // Preview Toggle
+        let renderFrustums = false;
+        const previewLabel = new Label({ text: 'Preview Cameras', class: 'vc-setting-label' });
+        const previewInput = new BooleanInput({
+            id: 'vc-preview-toggle',
+            class: 'vc-setting-input',
+            value: false
+        });
+        previewInput.on('change', (val: boolean) => {
+            renderFrustums = val;
+            getScene().forceRender = true;
+        });
+
         settingsGrid.append(countLabel);
         settingsGrid.append(countInput);
         settingsGrid.append(resLabel);
         settingsGrid.append(resInput);
+        settingsGrid.append(previewLabel);
+        settingsGrid.append(previewInput);
         this.append(settingsGrid);
+
+        // Render frustums during prerender if active
+        events.on('prerender', () => {
+            if (renderFrustums) {
+                const markers = (events.invoke('poi.list') as PoiMarker[]) || [];
+                const total = Math.round(countInput.value ?? 100);
+                const scene = getScene();
+                
+                const resParts = (resInput.value as string).split('x');
+                const width = parseInt(resParts[0], 10);
+                const height = parseInt(resParts[1], 10);
+                const aspect = width / height;
+                const fov = events.invoke('camera.fov') ?? 60;
+
+                const cameras = buildVirtualCameraList(markers, scene.bound, total, fov);
+                drawCameraFrustums(scene, cameras, fov, aspect);
+            }
+        });
 
         // Strategy summary (updates dynamically)
         const strategySummary = new Label({
