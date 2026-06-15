@@ -25,6 +25,7 @@ import { Tooltips } from './tooltips';
 import { VideoSettingsDialog } from './video-settings-dialog';
 import { ViewCube } from './view-cube';
 import { ViewPanel } from './view-panel';
+import { PipelineWizard } from './pipeline-wizard';
 import { version } from '../../package.json';
 
 // ts compiler and vscode find this type, but eslint does not
@@ -205,6 +206,16 @@ class EditorUI {
         appContainer.append(editorContainer);
         appContainer.append(topContainer);
         appContainer.append(tooltipsContainer);
+
+        // Pipeline Wizard — full-screen overlay shown on startup
+        // Bypass with ?editorOnly=true for direct editor access
+        const pipelineWizard = new PipelineWizard(events);
+        appContainer.append(pipelineWizard);
+
+        const urlParams = new URLSearchParams(window.location.search);
+        if (!urlParams.has('editorOnly')) {
+            pipelineWizard.show();
+        }
 
         this.appContainer = appContainer;
         this.topContainer = topContainer;

@@ -1,0 +1,260 @@
+// Pipeline Wizard — Minimal layout styles
+// This file intentionally has no heavy theming — polish pass comes later.
+
+#pipeline-wizard {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background-color: rgba(0, 0, 0, 0.85);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 1000;
+    pointer-events: all;
+
+    &.pcui-hidden {
+        display: none !important;
+    }
+
+    // Intercept all pointer events so the 3D canvas behind it is blocked
+    * {
+        pointer-events: all;
+    }
+}
+
+.pw-dialog {
+    background-color: #222;
+    border: 1px solid #444;
+    border-radius: 4px;
+    padding: 24px;
+    width: 560px;
+    max-height: 85vh;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.pw-title {
+    font-size: 18px !important;
+    color: #fff;
+    margin-bottom: 4px;
+}
+
+.pw-subtitle {
+    color: #aaa;
+    font-size: 12px !important;
+    margin-bottom: 8px;
+}
+
+// ── Screen visibility ────────────────────────────────────────────────────────
+
+.pw-screen {
+    display: none;
+    flex-direction: column;
+    gap: 12px;
+
+    &.pw-active {
+        display: flex;
+    }
+}
+
+// ── Drop zone ────────────────────────────────────────────────────────────────
+
+.pw-drop-zone {
+    border: 2px dashed #555;
+    border-radius: 4px;
+    min-height: 140px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    color: #888;
+    gap: 8px;
+    transition: border-color 0.15s, color 0.15s;
+
+    &.pw-drag-over {
+        border-color: #f60;
+        color: #f60;
+    }
+}
+
+.pw-drop-zone-icon {
+    font-size: 28px !important;
+}
+
+.pw-file-list {
+    color: #ccc;
+    font-size: 11px !important;
+    list-style: none;
+    padding: 0;
+    margin: 0;
+
+    li {
+        padding: 2px 0;
+        color: #88cc88;
+    }
+}
+
+// ── Config sections ──────────────────────────────────────────────────────────
+
+.pw-section-header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    cursor: pointer;
+    color: #ccc;
+    border-top: 1px solid #333;
+    padding-top: 8px;
+
+    &:hover {
+        color: #fff;
+    }
+}
+
+.pw-section-toggle {
+    color: #888;
+    font-size: 10px !important;
+    margin-left: auto;
+}
+
+.pw-section-body {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding-left: 8px;
+
+    &.pw-collapsed {
+        display: none;
+    }
+}
+
+.pw-setting-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+
+    label {
+        flex: 0 0 180px;
+        color: #aaa;
+    }
+}
+
+// ── Step indicator ───────────────────────────────────────────────────────────
+
+.pw-steps {
+    display: flex;
+    gap: 4px;
+    align-items: center;
+}
+
+.pw-step-item {
+    font-size: 11px !important;
+    color: #555;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+
+    &.pw-step-active {
+        color: #f60;
+    }
+
+    &.pw-step-done {
+        color: #4caf50;
+    }
+}
+
+.pw-step-sep {
+    color: #444;
+}
+
+// ── Progress bar ─────────────────────────────────────────────────────────────
+
+.pw-progress-bar-track {
+    width: 100%;
+    height: 6px;
+    background-color: #333;
+    border-radius: 3px;
+    overflow: hidden;
+}
+
+.pw-progress-bar-fill {
+    height: 100%;
+    background-color: #f60;
+    width: 0%;
+    transition: width 0.3s ease;
+}
+
+// ── Log area ─────────────────────────────────────────────────────────────────
+
+.pw-log {
+    font-family: 'Courier New', Courier, monospace;
+    font-size: 11px !important;
+    background-color: #111;
+    border: 1px solid #333;
+    border-radius: 2px;
+    padding: 8px;
+    height: 200px;
+    overflow-y: auto;
+    color: #aaa;
+    white-space: pre-wrap;
+    word-break: break-all;
+}
+
+// ── Buttons ──────────────────────────────────────────────────────────────────
+
+.pw-btn-row {
+    display: flex;
+    gap: 8px;
+    margin-top: 4px;
+    flex-wrap: wrap;
+}
+
+.pw-btn-primary {
+    background-color: #f60 !important;
+    color: #fff !important;
+    border: none !important;
+    padding: 8px 20px !important;
+    cursor: pointer;
+    border-radius: 2px;
+    flex: 1;
+
+    &:disabled {
+        opacity: 0.4;
+        cursor: not-allowed;
+    }
+}
+
+.pw-btn-secondary {
+    background-color: #333 !important;
+    color: #ccc !important;
+    border: 1px solid #555 !important;
+    padding: 8px 16px !important;
+    cursor: pointer;
+    border-radius: 2px;
+}
+
+.pw-btn-danger {
+    background-color: transparent !important;
+    color: #e44 !important;
+    border: 1px solid #e44 !important;
+    padding: 8px 16px !important;
+    cursor: pointer;
+    border-radius: 2px;
+}
+
+// ── Done screen ──────────────────────────────────────────────────────────────
+
+.pw-done-icon {
+    font-size: 40px !important;
+    text-align: center;
+    color: #4caf50;
+}
+
+.pw-done-msg {
+    color: #ccc;
+    text-align: center;
+}
