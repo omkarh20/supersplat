@@ -262,7 +262,7 @@ class VirtualCameraPanel extends Container {
                 const markers = (events.invoke('poi.list') as PoiMarker[]) || [];
                 const total = Math.round(countInput.value ?? 100);
                 const scene = getScene();
-                
+
                 const resParts = (resInput.value as string).split('x');
                 const width = parseInt(resParts[0], 10);
                 const height = parseInt(resParts[1], 10);

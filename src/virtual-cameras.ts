@@ -1,10 +1,12 @@
+import { ZipFileSystem } from '@playcanvas/splat-transform';
 import { BoundingBox, Vec3, Mat4, Color } from 'playcanvas';
 
+import { ElementType } from './element';
 import { Events } from './events';
 import { BrowserFileSystem } from './io';
 import { PngCompressor } from './png-compressor';
 import { Scene } from './scene';
-import { ZipFileSystem } from '@playcanvas/splat-transform';
+import { Splat } from './splat';
 
 /** A single POI marker placed by the user in the scene. */
 type PoiMarker = {
@@ -127,10 +129,10 @@ const CLOSEUP_PADDING_FACTOR = 1.6;
  *   Tier 1 — 40 global cameras orbiting the whole scene bounding box
  *   Tier 2 — 60 close-up cameras split evenly across all POIs
  *
- * @param pois        - Array of user-placed POI markers
- * @param sceneBound  - World-space AABB of the full scene
+ * @param pois - Array of user-placed POI markers
+ * @param sceneBound - World-space AABB of the full scene
  * @param totalCameras - Total camera count (default 100)
- * @param fov         - Camera field of view in degrees (default 60)
+ * @param fov - Camera field of view in degrees (default 60)
  */
 const buildVirtualCameraList = (
     pois: PoiMarker[],
@@ -145,9 +147,9 @@ const buildVirtualCameraList = (
     const closeupTotal = totalCameras - globalCount;
 
     // ---- Tier 1: global orbit cameras ----
-    const sceneCentroid = pois.length > 0
-        ? pois.reduce((acc, p) => acc.add(p.position), new Vec3()).mulScalar(1 / pois.length)
-        : sceneBound.center.clone();
+    const sceneCentroid = pois.length > 0 ?
+        pois.reduce((acc, p) => acc.add(p.position), new Vec3()).mulScalar(1 / pois.length) :
+        sceneBound.center.clone();
 
     // Global orbit radius — 1.5× the scene half-extents diagonal
     const globalRadius = sceneBound.halfExtents.length() * 1.5;
@@ -276,13 +278,36 @@ const waitForPostRender = (scene: Scene): Promise<void> => {
 };
 
 /**
- * FIX 1: Number of frames to wait for the splat sorter to fully converge
- * after a drastic camera pose change. 3DGS splat sorting is asynchronous
- * (typically done in a worker), so capturing on the very first frame after
- * a camera jump results in improperly-sorted splats and visible artifacts.
- * 5 frames is sufficient for most scenes at standard camera counts.
+ * Number of frames to render after the sorter reports completion. The explicit
+ * sorter wait makes the splat order ready; this extra frame lets the render
+ * target catch up before we read pixels.
  */
-const SPLAT_SETTLE_FRAMES = 5;
+const SPLAT_SETTLE_FRAMES = 1;
+
+/**
+ * Force all visible Gaussian splats to sort for the current camera pose and
+ * wait until their async sorters report completion.
+ */
+const sortVisibleSplatsAndWait = (scene: Scene): Promise<void[]> => {
+    const splats = (scene.getElementsByType(ElementType.splat) as Splat[]).filter(splat => splat.visible);
+
+    return Promise.all(splats.map((splat) => {
+        return new Promise<void>((resolve) => {
+            const { instance } = splat.entity.gsplat;
+            let settled = false;
+
+            const done = () => {
+                if (settled) return;
+                settled = true;
+                resolve();
+            };
+
+            instance.sorter.once('updated', done);
+            instance.sort(scene.camera.mainCamera);
+            setTimeout(done, 1000);
+        });
+    }));
+};
 
 /**
  * Render all virtual cameras and write images + cameras.json to `folderHandle`.
@@ -354,10 +379,12 @@ const batchRenderAndExport = async (
             scene.camera.near = Math.max(0.001, dist * 0.01);
             scene.camera.far = dist * 8.0;
 
-            // FIX 1: Wait for SPLAT_SETTLE_FRAMES frames so the async splat
-            // depth-sorter fully converges on the new camera pose.
-            // Capturing on the first frame gives improperly-sorted splats,
-            // causing visible blobs and wrong transparency ordering.
+            // Force the async 3DGS depth-sorter to finish for this pose before
+            // rendering. Capturing immediately after a camera jump can preserve
+            // the previous pose's order and cause transparency artifacts.
+            await sortVisibleSplatsAndWait(scene);
+
+            // Render the sorted result into the offscreen target before reading.
             for (let f = 0; f < SPLAT_SETTLE_FRAMES; f++) {
                 scene.forceRender = true;
                 await waitForPostRender(scene);

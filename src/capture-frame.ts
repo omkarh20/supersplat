@@ -11,8 +11,8 @@
  */
 
 import { Events } from './events';
-import { Scene } from './scene';
 import { PngCompressor } from './png-compressor';
+import { Scene } from './scene';
 
 const downloadBlob = (data: ArrayBuffer | Uint8Array, filename: string, mimeType: string) => {
     const blob = new Blob([data as BlobPart], { type: mimeType });

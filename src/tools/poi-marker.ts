@@ -32,8 +32,12 @@ class PoiMarkerTool {
         });
 
         // Update renders when gizmos move
-        this.translateGizmo.on('transform:move', () => { scene.forceRender = true; });
-        this.scaleGizmo.on('transform:move', () => { scene.forceRender = true; });
+        this.translateGizmo.on('transform:move', () => {
+            scene.forceRender = true;
+        });
+        this.scaleGizmo.on('transform:move', () => {
+            scene.forceRender = true;
+        });
 
         const attachGizmo = (entity: Entity | null) => {
             this.translateGizmo.detach();
@@ -65,11 +69,11 @@ class PoiMarkerTool {
             if (!result) return;
 
             const label = `POI ${this.markers.length + 1}`;
-            
+
             // Create visible bounding box entity
             const entity = new Entity(label);
             entity.setPosition(result.position);
-            
+
             // Initial scale proportional to scene
             const initScale = scene.bound.halfExtents.length() * 0.1;
             entity.setLocalScale(initScale, initScale, initScale);
@@ -91,7 +95,7 @@ class PoiMarkerTool {
             scene.app.root.addChild(entity);
 
             this.markers.push({ label, entity });
-            
+
             this.activeEntity = entity;
             attachGizmo(this.activeEntity);
 
