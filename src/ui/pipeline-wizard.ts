@@ -7,9 +7,23 @@ const BACKEND_URL = 'http://localhost:8000';
 // ── Types ────────────────────────────────────────────────────────────────────
 
 interface PipelineConfig {
+    // Metadata
+    case_id: string;
+    investigator: string;
+    scene_description: string;
+    // Video pre-processing
+    frame_rate: string;
+    blur_threshold: number;
+    // COLMAP
     colmap_quality: string;
     colmap_matcher: string;
+    colmap_camera_model: string;
+    colmap_use_gpu: boolean;
+    // 3DGS
     gs_iterations: number;
+    gs_max_resolution: number;
+    gs_densification_interval: number;
+    // Segmentation
     seg_vote_ratio: number;
 }
 
@@ -238,11 +252,6 @@ class PipelineWizard extends Container {
 
             const sel = document.createElement('select');
             sel.id = id;
-            sel.style.flex = '1';
-            sel.style.background = '#333';
-            sel.style.color = '#ccc';
-            sel.style.border = '1px solid #555';
-            sel.style.padding = '4px';
 
             options.forEach(opt => {
                 const o = document.createElement('option');
@@ -274,11 +283,6 @@ class PipelineWizard extends Container {
             inp.min = String(min);
             inp.max = String(max);
             inp.step = String(step);
-            inp.style.flex = '1';
-            inp.style.background = '#333';
-            inp.style.color = '#ccc';
-            inp.style.border = '1px solid #555';
-            inp.style.padding = '4px';
 
             row.appendChild(lbl);
             row.appendChild(inp);
@@ -286,7 +290,83 @@ class PipelineWizard extends Container {
             return inp;
         };
 
-        // COLMAP section
+        // Helper for text input row
+        const makeTextRow = (parent: HTMLElement, labelText: string, id: string, placeholder = '') => {
+            const row = document.createElement('div');
+            row.className = 'pw-setting-row';
+
+            const lbl = document.createElement('label');
+            lbl.textContent = labelText;
+            lbl.htmlFor = id;
+
+            const inp = document.createElement('input');
+            inp.type = 'text';
+            inp.id = id;
+            inp.placeholder = placeholder;
+
+            row.appendChild(lbl);
+            row.appendChild(inp);
+            parent.appendChild(row);
+            return inp;
+        };
+
+        // Helper for textarea row
+        const makeTextAreaRow = (parent: HTMLElement, labelText: string, id: string, placeholder = '') => {
+            const row = document.createElement('div');
+            row.className = 'pw-setting-row';
+
+            const lbl = document.createElement('label');
+            lbl.textContent = labelText;
+            lbl.htmlFor = id;
+
+            const ta = document.createElement('textarea');
+            ta.id = id;
+            ta.placeholder = placeholder;
+            ta.rows = 3;
+
+            row.appendChild(lbl);
+            row.appendChild(ta);
+            parent.appendChild(row);
+            return ta;
+        };
+
+        // Helper for checkbox row
+        const makeCheckboxRow = (parent: HTMLElement, labelText: string, id: string, defaultChecked: boolean) => {
+            const row = document.createElement('div');
+            row.className = 'pw-setting-row pw-checkbox-row';
+
+            const lbl = document.createElement('label');
+            lbl.textContent = labelText;
+            lbl.htmlFor = id;
+
+            const chk = document.createElement('input');
+            chk.type = 'checkbox';
+            chk.id = id;
+            chk.checked = defaultChecked;
+
+            row.appendChild(lbl);
+            row.appendChild(chk);
+            parent.appendChild(row);
+            return chk;
+        };
+
+        // ── Metadata section ──────────────────────────────────────────────
+        const metaBody = makeSection(s1, 'Case Metadata');
+        const metaCaseId = makeTextRow(metaBody, 'Case ID', 'pw-case-id', 'e.g. VIT-2026-001');
+        const metaInvestigator = makeTextRow(metaBody, 'Investigator Name', 'pw-investigator', 'Full name');
+        const metaDescription = makeTextAreaRow(metaBody, 'Scene Description', 'pw-scene-description', 'Brief description of the crime scene…');
+
+        // ── Video Processing section ──────────────────────────────────────
+        const videoBody = makeSection(s1, 'Video Pre-processing');
+        const videoFrameRate = makeSelectRow(videoBody, 'Frame Extraction Rate', 'pw-frame-rate', [
+            { value: '1', label: '1 FPS' },
+            { value: '2', label: '2 FPS' },
+            { value: '5', label: '5 FPS' },
+            { value: 'all', label: 'All Frames' }
+        ], '2');
+        const videoBlurThreshold = makeNumberRow(videoBody, 'Blur Filter Threshold', 'pw-blur-threshold', 20, 0, 100, 1);
+
+        // ── COLMAP section ────────────────────────────────────────────────
         const colmapBody = makeSection(s1, 'COLMAP (Structure-from-Motion)');
         const colmapQuality = makeSelectRow(colmapBody, 'Quality Preset', 'pw-colmap-quality', [
             { value: 'low', label: 'Low (fast)' },
@@ -298,12 +378,25 @@ class PipelineWizard extends Container {
             { value: 'sequential', label: 'Sequential (video)' },
             { value: 'spatial', label: 'Spatial' }
         ], 'exhaustive');
+        const colmapCameraModel = makeSelectRow(colmapBody, 'Camera Model', 'pw-colmap-camera-model', [
+            { value: 'PINHOLE', label: 'PINHOLE' },
+            { value: 'OPENCV', label: 'OPENCV (radial distortion)' },
+            { value: 'SIMPLE_RADIAL', label: 'SIMPLE_RADIAL' }
+        ], 'OPENCV');
+        const colmapUseGpu = makeCheckboxRow(colmapBody, 'Use GPU / CUDA', 'pw-colmap-use-gpu', true);
 
-        // 3DGS section
+        // ── 3DGS section ──────────────────────────────────────────────────
         const gsBody = makeSection(s1, '3D Gaussian Splatting (Training)');
         const gsIterations = makeNumberRow(gsBody, 'Training Iterations', 'pw-gs-iterations', 30000, 1000, 100000, 1000);
+        const gsMaxResolution = makeSelectRow(gsBody, 'Max Image Resolution', 'pw-gs-max-resolution', [
+            { value: '1024', label: '1K' },
+            { value: '2048', label: '2K' },
+            { value: '4096', label: '4K' },
+            { value: '0', label: 'Uncapped' }
+        ], '2048');
+        const gsDensificationInterval = makeNumberRow(gsBody, 'Densification Interval', 'pw-gs-densification-interval', 100, 10, 1000, 10);
 
-        // Segmentation section
+        // ── Segmentation section ──────────────────────────────────────────
         const segBody = makeSection(s1, 'Segmentation');
         const segVoteRatio = makeNumberRow(segBody, 'Vote Ratio Threshold', 'pw-seg-vote-ratio', 0.3, 0.0, 1.0, 0.05);
 
@@ -344,9 +437,23 @@ class PipelineWizard extends Container {
 
                 // Build config
                 const config: PipelineConfig = {
+                    // Metadata
+                    case_id: metaCaseId.value.trim(),
+                    investigator: metaInvestigator.value.trim(),
+                    scene_description: metaDescription.value.trim(),
+                    // Video pre-processing
+                    frame_rate: videoFrameRate.value,
+                    blur_threshold: parseInt(videoBlurThreshold.value, 10),
+                    // COLMAP
                     colmap_quality: colmapQuality.value,
                     colmap_matcher: colmapMatcher.value,
+                    colmap_camera_model: colmapCameraModel.value,
+                    colmap_use_gpu: colmapUseGpu.checked,
+                    // 3DGS
                     gs_iterations: parseInt(gsIterations.value, 10),
+                    gs_max_resolution: parseInt(gsMaxResolution.value, 10),
+                    gs_densification_interval: parseInt(gsDensificationInterval.value, 10),
+                    // Segmentation
                     seg_vote_ratio: parseFloat(segVoteRatio.value)
                 };
 
